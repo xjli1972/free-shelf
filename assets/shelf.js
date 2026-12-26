@@ -435,13 +435,19 @@ const Find = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = Find;
 
-/* Counting, with GoatCounter (goatcounter.com): one small request for each visit or press. It sets no cookies and stores no addresses; it keeps totals.
+/* Counting, with GoatCounter (goatcounter.com): one small request for each visit or press. It sets no cookies and stores no IP addresses; it keeps totals.
    It stays off when the page was built without a GoatCounter code, on your own machine, in scripted browsers,
-   and for anyone whose browser asks not to be tracked. */
+   and for anyone whose browser asks not to be tracked. To leave out your own visits, open the page once with #toggle-goatcounter at the end. */
 const Count = (() => {
   const to = document.documentElement.dataset.count, n = navigator;
-  const off = !to || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1' || /^(localhost$|127\.|\[::1])/.test(location.hostname);
-  const send = v => { if (!off) try { const url = to + '?' + new URLSearchParams(v); if (!n.sendBeacon?.(url)) new Image().src = url } catch { /* counting never gets in the way */ } };
+  let mine = false; // GoatCounter's own switch, kept under its own name, so that the link in its settings works here too
+  if (to) try {
+    mine = localStorage.getItem('skipgc') === 't';
+    if (location.hash === '#toggle-goatcounter') { mine = !mine; mine ? localStorage.setItem('skipgc', 't') : localStorage.removeItem('skipgc'); addEventListener('load', () => setTimeout(() => alert(mine ? 'Visits from this browser are no longer counted. Open this link again to count them.' : 'Visits from this browser are counted again.'), 600)) }
+  } catch { /* no storage in this window */ }
+  const off = !to || mine || n.webdriver || n.globalPrivacyControl || n.doNotTrack === '1' || /^(localhost$|127\.|\[::1])/.test(location.hostname);
+  const seen = f => document.visibilityState === 'visible' ? f() : document.addEventListener('visibilitychange', () => seen(f), { once: true }); // a tab that nobody has looked at yet is not a visit
+  const send = v => { if (!off) seen(() => { try { const url = to + '?' + new URLSearchParams(v); if (!n.sendBeacon?.(url)) new Image().src = url } catch { /* counting never gets in the way */ } }) };
   const from = () => { try { const o = new URL(document.referrer).origin; return o === location.origin ? '' : o } catch { return '' } }; // the site a visitor came from, never the page
   return {
     visit: (page, title) => send({ p: page, t: title, r: from() }),
